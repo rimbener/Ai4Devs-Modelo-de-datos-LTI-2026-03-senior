@@ -24,6 +24,7 @@ model Candidate {
   educations        Education[]
   workExperiences   WorkExperience[]
   resumes           Resume[]
+  applications      Application[]
 }
 
 model Education {
@@ -54,4 +55,171 @@ model Resume {
   uploadDate  DateTime
   candidateId Int
   candidate   Candidate @relation(fields: [candidateId], references: [id])
+}
+
+enum EmployeeRole {
+  ADMIN
+  RECRUITER
+  HIRING_MANAGER
+  INTERVIEWER
+}
+
+enum PositionStatus {
+  DRAFT
+  OPEN
+  ON_HOLD
+  CLOSED
+  CANCELLED
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERNSHIP
+  TEMPORARY
+}
+
+enum ApplicationStatus {
+  APPLIED
+  IN_PROGRESS
+  REJECTED
+  HIRED
+  WITHDRAWN
+}
+
+enum InterviewResult {
+  PENDING
+  PASSED
+  FAILED
+  NO_SHOW
+}
+
+model Company {
+  id          Int        @id @default(autoincrement())
+  name        String     @db.VarChar(150)
+  description String?    @db.Text
+  employees   Employee[]
+  positions   Position[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model Employee {
+  id                 Int          @id @default(autoincrement())
+  companyId          Int
+  company            Company      @relation(fields: [companyId], references: [id])
+  name               String       @db.VarChar(150)
+  email              String       @unique @db.VarChar(255)
+  role               EmployeeRole
+  isActive           Boolean      @default(true)
+  interviews         Interview[]
+  contactForPositions Position[]  @relation("PositionContact")
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  @@index([companyId])
+}
+
+model InterviewFlow {
+  id          Int             @id @default(autoincrement())
+  description String          @db.VarChar(255)
+  positions   Position[]
+  steps       InterviewStep[]
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+}
+
+model InterviewType {
+  id          Int             @id @default(autoincrement())
+  name        String          @db.VarChar(100)
+  description String?         @db.Text
+  steps       InterviewStep[]
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+}
+
+model InterviewStep {
+  id              Int           @id @default(autoincrement())
+  interviewFlowId Int
+  interviewFlow   InterviewFlow @relation(fields: [interviewFlowId], references: [id])
+  interviewTypeId Int
+  interviewType   InterviewType @relation(fields: [interviewTypeId], references: [id])
+  name            String        @db.VarChar(150)
+  orderIndex      Int
+  interviews      Interview[]
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@unique([interviewFlowId, orderIndex])
+  @@index([interviewFlowId])
+  @@index([interviewTypeId])
+}
+
+model Position {
+  id                  Int             @id @default(autoincrement())
+  companyId           Int
+  company             Company         @relation(fields: [companyId], references: [id])
+  interviewFlowId     Int
+  interviewFlow       InterviewFlow   @relation(fields: [interviewFlowId], references: [id])
+  contactEmployeeId   Int?
+  contactEmployee     Employee?       @relation("PositionContact", fields: [contactEmployeeId], references: [id])
+  title               String          @db.VarChar(150)
+  description         String?         @db.Text
+  status              PositionStatus  @default(DRAFT)
+  isVisible           Boolean         @default(true)
+  location            String?         @db.VarChar(150)
+  jobDescription      String?         @db.Text
+  requirements        String?         @db.Text
+  responsibilities    String?         @db.Text
+  salaryMin           Decimal?        @db.Decimal(10, 2)
+  salaryMax           Decimal?        @db.Decimal(10, 2)
+  employmentType      EmploymentType?
+  benefits            String?         @db.Text
+  applicationDeadline DateTime?       @db.Date
+  applications        Application[]
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  @@index([companyId])
+  @@index([interviewFlowId])
+}
+
+model Application {
+  id              Int               @id @default(autoincrement())
+  positionId      Int
+  position        Position          @relation(fields: [positionId], references: [id])
+  candidateId     Int
+  candidate       Candidate         @relation(fields: [candidateId], references: [id])
+  applicationDate DateTime          @db.Date
+  status          ApplicationStatus @default(APPLIED)
+  notes           String?           @db.Text
+  interviews      Interview[]
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@unique([candidateId, positionId])
+  @@index([positionId])
+  @@index([candidateId])
+}
+
+model Interview {
+  id              Int             @id @default(autoincrement())
+  applicationId   Int
+  application     Application     @relation(fields: [applicationId], references: [id])
+  interviewStepId Int
+  interviewStep   InterviewStep   @relation(fields: [interviewStepId], references: [id])
+  employeeId      Int
+  employee        Employee        @relation(fields: [employeeId], references: [id])
+  interviewDate   DateTime        @db.Date
+  result          InterviewResult @default(PENDING)
+  score           Int?
+  notes           String?         @db.Text
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@unique([applicationId, interviewStepId])
+  @@index([applicationId])
+  @@index([interviewStepId])
+  @@index([employeeId])
 }
